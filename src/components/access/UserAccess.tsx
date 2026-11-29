@@ -184,7 +184,11 @@ export function UserAccess({ overview, onChanged }: { overview: UserOverview; on
         </div>
 
         <div>
-          <h3 className="mb-2 text-xs font-extrabold uppercase tracking-wide text-muted">Сервисы</h3>
+          <h3 className="mb-1 text-xs font-extrabold uppercase tracking-wide text-muted">Сервисы</h3>
+          <p className="mb-2 text-xs text-muted">
+            Выключенный доступ закрывает сервис. Отсутствие или отзыв записи закрывает его только в режиме «по
+            приглашению» (включается на странице сервиса). Чтобы просто закрыть доступ, используйте блокировку выше.
+          </p>
           {projects.error ? (
             <ErrorState message={`${projects.error}. Примените миграцию 0007 в Supabase.`} onRetry={projects.reload} />
           ) : projects.loading ? (
@@ -244,6 +248,7 @@ export function UserAccess({ overview, onChanged }: { overview: UserOverview; on
           <h3 className="mb-1 text-xs font-extrabold uppercase tracking-wide text-muted">Права</h3>
           <p className="mb-2 text-xs text-muted">
             Итог: персональное исключение → право роли → запрещено. Права ролей настраиваются на странице «Доступ».
+            Право действует, только если сам сервис проверяет его через cc_has_permission.
           </p>
           {perms.error ? (
             <ErrorState message={`${perms.error}. Примените миграцию 0007 в Supabase.`} onRetry={perms.reload} />
@@ -329,7 +334,8 @@ export function UserAccess({ overview, onChanged }: { overview: UserOverview; on
           onClose={() => !busy && setRevokeFor(null)}
         >
           <p className="text-sm leading-relaxed text-muted">
-            У пользователя <span className="text-fg">{userLabel}</span> пропадёт доступ к сервису. Выдать его можно снова в любой момент.
+            Запись о доступе пользователя <span className="text-fg">{userLabel}</span> будет удалена. Сервис закроется для
+            него, только если там включён режим «по приглашению». В открытом сервисе используйте блокировку.
           </p>
         </ConfirmDialog>
       )}

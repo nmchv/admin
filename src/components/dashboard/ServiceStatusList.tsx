@@ -44,7 +44,7 @@ export function ServiceStatusList() {
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-bold">{service.name}</p>
                   <p className="truncate text-xs text-muted">
-                    {visitorsError ? 'посетители: н/д' : `${formatNumber(visitors24h)} за сутки`} ·{' '}
+                    {visitorsError || visitors24h === null ? 'посетители: н/д' : `${formatNumber(visitors24h)} за сутки`} ·{' '}
                     {formatRelative(lastCheckedAt)}
                   </p>
                 </div>

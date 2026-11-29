@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, ExternalLink, Github, Hammer, Loader2, Pencil, RotateCcw, ScrollText, TriangleAlert } from 'lucide-react';
+import { AccessMode } from '@/components/services/AccessMode';
 import { IncidentList } from '@/components/monitoring/IncidentList';
 import { ResponseChart } from '@/components/monitoring/ResponseChart';
 import { ConfirmDialog } from '@/components/ui/Modal';
@@ -24,7 +25,7 @@ import {
 export default function ServiceDetail() {
   const { slug } = useParams();
   const toast = useToast();
-  const { rows, globalRow, loading, error, reload } = useServices();
+  const { rows, globalRow, loading, error, reload, connections } = useServices();
   const row = rows.find((r) => r.service.slug === slug);
 
   const logs = useAsync(
@@ -79,6 +80,7 @@ export default function ServiceDetail() {
   const globalActive = Boolean(globalRow?.is_active);
   const underGlobal = globalActive && !own?.exempt_from_global;
   const formError = validateMaintenance(message, until);
+  const protectedTables = connections?.find((c) => c.service_id === service.id)?.protected_tables ?? 0;
   const exemptChanged = exempt !== (own?.exempt_from_global ?? false);
 
   const apply = async (active: boolean, okText: string) => {
@@ -162,7 +164,7 @@ export default function ServiceDetail() {
           ))}
           <div>
             <dt className="text-xs font-semibold text-muted">Посетители за сутки</dt>
-            <dd className="mt-0.5 font-semibold tabular-nums">{formatNumber(row.visitors24h)}</dd>
+            <dd className="mt-0.5 font-semibold tabular-nums">{row.visitors24h === null ? 'нет данных' : formatNumber(row.visitors24h)}</dd>
           </div>
         </dl>
         <p className="mt-4 text-xs text-muted">Подробная статистика по сервису — в разделе Analytics.</p>
@@ -205,7 +207,7 @@ export default function ServiceDetail() {
             <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" />
             <p>
               На сайте не подтверждена страница-заглушка: за последние 7 дней ни один посетитель не загрузил её. Режим
-              обслуживания закроет базу данных сервиса, но сам сайт продолжит открываться. Подключите{' '}
+              обслуживания не скроет сайт: он продолжит открываться. Подключите{' '}
               <code className="text-fg">maintenance.js</code> на сайте (docs/connect-service.md): первым скриптом в{' '}
               <code className="text-fg">&lt;head&gt;</code> с <code className="text-fg">data-service=&quot;{service.slug}&quot;</code>.
             </p>
@@ -263,6 +265,8 @@ export default function ServiceDetail() {
         </div>
       </section>
 
+      <AccessMode serviceId={service.id} name={service.name} />
+
       <section className="card">
         <div className="border-b border-line px-5 py-3.5">
           <h3 className="text-sm font-extrabold tracking-tight">События сервиса</h3>
@@ -301,8 +305,10 @@ export default function ServiceDetail() {
           onClose={() => !busy && setConfirm(null)}
         >
           <p className="text-sm leading-relaxed text-muted">
-            Пользователи увидят страницу «Ведутся технические работы» вместо приложения, а таблицы сервиса в базе данных
-            станут недоступны для чтения и записи до снятия режима. Администраторы панели сохраняют доступ.
+            На сайтах с подключённой заглушкой пользователи увидят «Ведутся технические работы» вместо приложения.
+            {protectedTables > 0
+              ? ` Защищённые таблицы сервиса (${protectedTables}) станут недоступны пользователям; администраторы панели сохраняют доступ.`
+              : ' Серверной защиты таблиц этого сервиса в базе панели нет: закрывается только интерфейс.'}
             {message.trim() && (
               <>
                 {' '}

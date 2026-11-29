@@ -11,10 +11,12 @@ interface Props {
   delta?: number | null;
   loading?: boolean;
   unavailable?: boolean;
+  /** Почему нет значения, если это не ошибка загрузки. */
+  unavailableHint?: string;
   tone?: string;
 }
 
-export function StatCard({ label, value, icon: Icon, hint, delta, loading, unavailable, tone = 'text-muted' }: Props) {
+export function StatCard({ label, value, icon: Icon, hint, delta, loading, unavailable, unavailableHint = 'Данные недоступны', tone = 'text-muted' }: Props) {
   return (
     <div className="card flex flex-col gap-3 p-4">
       <div className="flex items-center justify-between">
@@ -40,7 +42,7 @@ export function StatCard({ label, value, icon: Icon, hint, delta, loading, unava
           </span>
         )}
         <span className="truncate">
-          {unavailable ? 'Данные недоступны' : delta === null && !loading ? 'Нет данных за прошлый период' : hint}
+          {unavailable ? unavailableHint : delta === null && !loading ? 'Нет данных за прошлый период' : hint}
         </span>
       </div>
     </div>

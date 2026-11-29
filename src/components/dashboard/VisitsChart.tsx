@@ -62,7 +62,7 @@ export function VisitsChart({ range, serviceId = null, nonce = 0 }: Props) {
           <EmptyState
             icon={<BarChart3 className="h-6 w-6" />}
             title="За выбранный период данных нет"
-            hint="События появятся после подключения analytics SDK к приложениям (этап 3)."
+            hint="Какие сайты присылают статистику, видно в блоке «Что реально подключено» на главной."
           />
         ) : (
           <ResponsiveContainer width="100%" height="100%">

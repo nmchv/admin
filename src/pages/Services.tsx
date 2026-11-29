@@ -41,7 +41,7 @@ export default function Services() {
         case 'status':
           return STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || a.service.name.localeCompare(b.service.name);
         case 'visitors':
-          return b.visitors24h - a.visitors24h || a.service.name.localeCompare(b.service.name);
+          return (b.visitors24h ?? -1) - (a.visitors24h ?? -1) || a.service.name.localeCompare(b.service.name);
         case 'updated':
           return b.updatedAt.localeCompare(a.updatedAt);
         default:

@@ -27,6 +27,8 @@ export function buildServiceRows(
   staleAfterMs: number = Infinity,
   /** service_id → последний визит с заглушкой; null — данных нет (миграция 0006 не применена). */
   guardSeen: Record<string, string> | null = null,
+  /** Сервисы, хоть раз приславшие статистику; null — неизвестно (миграция 0008 не применена). */
+  reporting: Set<string> | null = null,
 ): ServiceRow[] {
   const now = Date.now();
   const globalRow = maintenance.find((m) => m.is_global);
@@ -53,7 +55,7 @@ export function buildServiceRows(
       maintenance: maint,
       lastCheckedAt: h?.checked_at ?? null,
       responseTime: h?.response_time ?? null,
-      visitors24h: visitors24h[service.id] ?? 0,
+      visitors24h: reporting && !reporting.has(service.id) ? null : (visitors24h[service.id] ?? 0),
       own: own ?? null,
       updatedAt: own && own.updated_at > service.updated_at ? own.updated_at : service.updated_at,
       guardSeenAt: guardSeen?.[service.id] ?? null,

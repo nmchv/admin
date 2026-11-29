@@ -11,7 +11,10 @@
  *  - каждые 20 секунд и при возвращении на вкладку перепроверяет состояние;
  *  - запоминает последнее известное состояние: если сервис был закрыт, а Supabase
  *    временно не отвечает, заглушка остаётся (не дольше 6 часов);
- *  - сообщает панели, что заглушка подключена на сайте (RPC cc_guard_ping).
+ *  - сообщает панели, что заглушка подключена на сайте (RPC cc_guard_ping);
+ *  - если на сайте выполнен вход через Supabase этого проекта: проверяет, не закрыт ли
+ *    доступ этому пользователю (RPC cc_my_access), и учитывает его в сервисе;
+ *  - подключает статистику посещений analytics.js (отключается атрибутом data-analytics="off").
  *
  * Важно: это клиентская проверка — она скрывает интерфейс. Данные закрывает
  * серверная часть: миграция 0006 ставит RLS-политики на таблицы сервисов, поэтому
@@ -33,7 +36,14 @@
   var CACHE_KEY = 'nmchv_mt_' + service;
   var CACHE_TTL_MS = 6 * 3600 * 1000;
   var FIRST_CHECK_TIMEOUT_MS = 2500;
+  var REGISTER_MS = 10 * 60 * 1000;
   var inMaintenance = false;
+  var isBlocked = false;
+  var lastToken = null;
+  var registeredAt = 0;
+  var analyticsLoaded = false;
+  // сессия supabase-js в localStorage под стандартным ключом sb-<ref>-auth-token
+  var SESSION_KEY = 'sb-' + CFG.url.replace(/^https?:\/\//, '').split('.')[0] + '-auth-token';
 
   // Прячем страницу до ответа, чтобы не мигал интерфейс. Не дольше FIRST_CHECK_TIMEOUT_MS.
   var hider = document.createElement('style');
@@ -44,12 +54,12 @@
   }
   var hideTimer = setTimeout(unhide, FIRST_CHECK_TIMEOUT_MS);
 
-  function rpc(name, args) {
+  function rpc(name, args, token) {
     return fetch(CFG.url + '/rest/v1/rpc/' + name, {
       method: 'POST',
       headers: {
         apikey: CFG.key,
-        Authorization: 'Bearer ' + CFG.key,
+        Authorization: 'Bearer ' + (token || CFG.key),
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(args),
@@ -107,6 +117,7 @@
     '.mt .msg{max-width:480px;margin:0 0 18px;font-size:16px;line-height:1.6;color:#9299A7;white-space:pre-line;overflow-wrap:anywhere}' +
     '.mt .eta{margin:0;padding:10px 16px;border:1px solid #252A34;border-radius:12px;background:#111318;font-size:14px;color:#9299A7}' +
     '.mt .eta b{color:#F4F5F7;font-weight:700}' +
+    '.mt .out{padding:10px 18px;border:1px solid #252A34;border-radius:12px;background:#111318;color:#F4F5F7;font:inherit;font-size:14px;cursor:pointer}' +
     '.mt .brand{position:absolute;bottom:28px;left:0;right:0;font-size:13px;font-weight:800;letter-spacing:.04em;color:#9299A7}' +
     '.mt .brand span{color:#5B8DEF}' +
     '@media (prefers-reduced-motion:reduce){.mt .gear{animation:none}}';
@@ -119,6 +130,59 @@
     '<circle cx="66" cy="66" r="14"/>' +
     '<path d="M66 30v10M66 92v10M30 66h10M92 66h10M40.5 40.5l7 7M84.5 84.5l7 7M40.5 91.5l7-7M84.5 47.5l7-7"/>' +
     '</g></svg>';
+
+  /** Действующий access-токен вошедшего пользователя или null. Токен уходит только в тот же проект Supabase. */
+  function userToken() {
+    try {
+      var s = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
+      if (!s || !s.access_token) return null;
+      if (s.expires_at && s.expires_at * 1000 <= Date.now()) return null; // обновит сам сайт
+      return s.access_token;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  var DENIAL_TEXT = {
+    blocked_all: 'Ваша учётная запись заблокирована администратором.',
+    blocked_service: 'Администратор закрыл вам доступ к этому сервису.',
+    access_disabled: 'Ваш доступ к этому сервису отключён.',
+    no_grant: 'Этот сервис доступен только по приглашению.',
+  };
+
+  function checkUser() {
+    var token = userToken();
+    if (!token) return;
+    rpc('cc_my_access', { p_slug: service }, token)
+      .then(function (r) {
+        if (!r.ok) throw new Error('http ' + r.status);
+        return r.json();
+      })
+      .then(function (a) {
+        if (inMaintenance) return;
+        if (a && a.allowed === false) {
+          if (!isBlocked) renderBlocked(a.reason);
+        } else if (isBlocked) {
+          location.reload();
+        } else if (Date.now() - registeredAt > REGISTER_MS) {
+          registeredAt = Date.now();
+          rpc('cc_register_service_user', { p_service: service }, token).catch(function () {});
+        }
+      })
+      .catch(function () {}); // интерфейс не блокируем: данные защищает RLS
+  }
+
+  function loadAnalytics() {
+    if (analyticsLoaded || script.getAttribute('data-analytics') === 'off' || !script.src) return;
+    analyticsLoaded = true;
+    var a = document.createElement('script');
+    a.src = new URL('analytics.js', script.src).href;
+    a.async = true;
+    a.onload = function () {
+      if (window.NMCHV_ANALYTICS) window.NMCHV_ANALYTICS.init({ service: service });
+    };
+    (document.head || document.documentElement).appendChild(a);
+  }
 
   function formatEta(iso) {
     if (!iso) return null;
@@ -138,8 +202,8 @@
     return n;
   }
 
-  function render(state) {
-    inMaintenance = true;
+  /** Заменяет всю страницу пустым каркасом заглушки и возвращает body. */
+  function shell(titleText) {
     try {
       window.stop();
     } catch (e) {}
@@ -156,9 +220,34 @@
     meta.content = 'width=device-width, initial-scale=1';
     head.appendChild(meta);
     var title = document.createElement('title');
-    title.textContent = 'Технические работы — nmchv';
+    title.textContent = titleText;
     head.appendChild(title);
     head.appendChild(el('style', null, STYLE));
+    html.style.visibility = 'visible';
+    return body;
+  }
+
+  function renderBlocked(reason) {
+    isBlocked = true;
+    var body = shell('Доступ закрыт — nmchv');
+    var root = el('div', 'mt');
+    root.setAttribute('role', 'alert');
+    root.appendChild(el('p', 'tag', 'ACCESS DENIED'));
+    root.appendChild(el('h1', null, 'Доступ закрыт'));
+    root.appendChild(el('p', 'msg', DENIAL_TEXT[reason] || 'Доступ к этому сервису закрыт.'));
+    var out = el('button', 'out', 'Выйти из аккаунта');
+    out.type = 'button';
+    out.onclick = function () {
+      try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
+      location.reload();
+    };
+    root.appendChild(out);
+    body.appendChild(root);
+  }
+
+  function render(state) {
+    inMaintenance = true;
+    var body = shell('Технические работы — nmchv');
 
     var root = el('div', 'mt');
     root.setAttribute('role', 'alert');
@@ -181,7 +270,6 @@
     root.appendChild(brand);
 
     body.appendChild(root);
-    html.style.visibility = 'visible';
   }
 
   function tick(isFirst) {
@@ -195,6 +283,10 @@
         else if (!state.is_active && inMaintenance) location.reload();
         // после render: window.stop() внутри него отменил бы уже начатый запрос
         if (isFirst) ping();
+        if (!state.is_active && !inMaintenance) {
+          checkUser();
+          if (!isBlocked) loadAnalytics();
+        }
       },
       function () {
         if (isFirst) {
@@ -211,7 +303,17 @@
     );
   }
 
+  lastToken = userToken();
   tick(true);
+  // вход выполняется уже после загрузки страницы — проверяем сразу, не дожидаясь опроса
+  setInterval(function () {
+    var t = userToken();
+    if (t !== lastToken) {
+      lastToken = t;
+      registeredAt = 0;
+      if (!inMaintenance) checkUser();
+    }
+  }, 2000);
   setInterval(function () {
     tick(false);
   }, POLL_MS);

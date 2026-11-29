@@ -2,6 +2,7 @@ import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { useAsync } from '@/hooks/useAsync';
 import { useSettings } from '@/lib/SettingsProvider';
 import {
+  fetchConnectionStatus,
   fetchGuardStatus,
   fetchLatestHealth,
   fetchMaintenance,
@@ -9,7 +10,7 @@ import {
   fetchVisitors24h,
 } from '@/lib/supabase/api';
 import { buildServiceRows } from '@/utils/status';
-import type { MaintenanceRow, ServiceRow } from '@/types';
+import type { ConnectionRow, MaintenanceRow, ServiceRow } from '@/types';
 
 interface ServicesContextValue {
   rows: ServiceRow[];
@@ -19,6 +20,9 @@ interface ServicesContextValue {
   error: string | null;
   /** Ошибка только блока аналитики (миграция не применена и т. п.), не мешает статусам. */
   visitorsError: string | null;
+  /** Что реально подключено; null — ещё не загружено или миграция 0008 не применена. */
+  connections: ConnectionRow[] | null;
+  connectionsError: string | null;
   reload: () => void;
 }
 
@@ -39,6 +43,7 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
   );
   const visitors = useAsync(fetchVisitors24h, []);
   const guard = useAsync(fetchGuardStatus, []);
+  const connections = useAsync(fetchConnectionStatus, []);
 
   const settings = useSettings();
   const staleAfterMs = Math.max(settings.get('monitoring.interval_minutes') * 3, 15) * 60_000;
@@ -46,9 +51,17 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
   const rows = useMemo(
     () =>
       core.data
-        ? buildServiceRows(core.data.services, core.data.maintenance, core.data.health, visitors.data ?? {}, staleAfterMs, guard.error || guard.loading ? null : guard.data ?? {})
+        ? buildServiceRows(
+            core.data.services,
+            core.data.maintenance,
+            core.data.health,
+            visitors.data ?? {},
+            staleAfterMs,
+            guard.error || guard.loading ? null : (guard.data ?? {}),
+            connections.data ? new Set(connections.data.filter((c) => c.last_event_at).map((c) => c.service_id)) : null,
+          ).map((r) => (visitors.data ? r : { ...r, visitors24h: null }))
         : [],
-    [core.data, visitors.data, staleAfterMs, guard.data, guard.error, guard.loading],
+    [core.data, visitors.data, staleAfterMs, guard.data, guard.error, guard.loading, connections.data],
   );
 
   const value: ServicesContextValue = {
@@ -57,10 +70,13 @@ export function ServicesProvider({ children }: { children: ReactNode }) {
     loading: core.loading,
     error: core.error,
     visitorsError: visitors.error,
+    connections: connections.data,
+    connectionsError: connections.error,
     reload: () => {
       core.reload();
       visitors.reload();
       guard.reload();
+      connections.reload();
     },
   };
   return <ServicesContext.Provider value={value}>{children}</ServicesContext.Provider>;

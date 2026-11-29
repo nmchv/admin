@@ -1,4 +1,5 @@
 import { Eye, Hammer, RefreshCw, Server, ShieldCheck, ShieldAlert, UserCheck, Users } from 'lucide-react';
+import { ConnectionStatus } from '@/components/dashboard/ConnectionStatus';
 import { StatCard } from '@/components/dashboard/StatCard';
 import { VisitsChart } from '@/components/dashboard/VisitsChart';
 import { ServiceStatusList } from '@/components/dashboard/ServiceStatusList';
@@ -13,7 +14,7 @@ import { formatNumber, pctChange } from '@/utils/format';
 
 export default function Dashboard() {
   const toast = useToast();
-  const { rows, loading, error, reload } = useServices();
+  const { rows, loading, error, reload, connections } = useServices();
   const { period, setPeriod, custom, setCustom, range, nonce, refresh } = useRangeState('7d');
 
   const totals = useAsync(
@@ -24,6 +25,10 @@ export default function Dashboard() {
   const count = (s: string) => rows.filter((r) => r.status === s).length;
   const unknown = count('unknown');
   const analyticsDown = Boolean(totals.error);
+  // ни один сайт ещё не присылал статистику: показываем «нет данных», а не нули
+  const neverCollected = connections !== null && !connections.some((c) => c.last_event_at);
+  const noStats = analyticsDown || neverCollected;
+  const noStatsHint = analyticsDown ? 'Данные недоступны' : 'Статистика ещё не поступала';
   const t = totals.data;
 
   const onRefresh = () => {
@@ -82,7 +87,8 @@ export default function Dashboard() {
           label="Total Visitors"
           icon={Users}
           loading={totals.loading}
-          unavailable={analyticsDown}
+          unavailable={noStats}
+          unavailableHint={noStatsHint}
           value={t ? formatNumber(t.visitors) : null}
           delta={t ? pctChange(t.visitors, t.prev_visitors) : null}
           hint="уникальных за период"
@@ -91,7 +97,8 @@ export default function Dashboard() {
           label="Page Views"
           icon={Eye}
           loading={totals.loading}
-          unavailable={analyticsDown}
+          unavailable={noStats}
+          unavailableHint={noStatsHint}
           value={t ? formatNumber(t.page_views) : null}
           delta={t ? pctChange(t.page_views, t.prev_page_views) : null}
           hint="просмотров за период"
@@ -100,11 +107,14 @@ export default function Dashboard() {
           label="Active Today"
           icon={UserCheck}
           loading={totals.loading}
-          unavailable={analyticsDown}
+          unavailable={noStats}
+          unavailableHint={noStatsHint}
           value={t ? formatNumber(t.active_24h) : null}
           hint="посетителей за 24 часа"
         />
       </div>
+
+      <ConnectionStatus />
 
       <VisitsChart range={range} nonce={nonce} />
 

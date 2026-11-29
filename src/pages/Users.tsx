@@ -71,7 +71,7 @@ export default function Users() {
         {byService.loading ? <div className="p-4"><Skeleton className="h-24" /></div> : byService.error ? (
           <ErrorState message={byService.error} onRetry={byService.reload} />
         ) : !byService.data || byService.data.length === 0 ? (
-          <EmptyState title="Привязок пользователей к сервисам пока нет" hint="Они появятся, когда приложения начнут вызывать cc_register_service_user после входа пользователя." />
+          <EmptyState title="Привязок пользователей к сервисам пока нет" hint="Они появятся после входа пользователя на сайте с общим аккаунтом, где подключён maintenance.js." />
         ) : (
           <table className="w-full text-left text-sm">
             <thead className="text-xs text-muted">

@@ -65,3 +65,7 @@ supabase/migrations                    SQL
 ## Подключение сервисов
 
 Новый сервис регистрируется в **Services → Добавить сервис** — код панели менять не нужно. Подключение к странице обслуживания: [docs/connect-service.md](docs/connect-service.md). Подключение аналитики: [docs/analytics-sdk.md](docs/analytics-sdk.md). Мониторинг и учёт пользователей: [docs/monitoring.md](docs/monitoring.md).
+
+## Блокировки, доступ и показатели
+
+Включение, проверка и ограничения: [docs/enforcement.md](docs/enforcement.md).

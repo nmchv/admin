@@ -14,6 +14,7 @@ import {
 } from 'recharts';
 import { ArrowLeft, Award, Ban, ClipboardCheck, Clock, ListChecks, MousePointerClick, ShieldCheck, Target } from 'lucide-react';
 import { StatCard } from '@/components/dashboard/StatCard';
+import { UserBlocks } from '@/components/access/UserBlocks';
 import { UserAccess } from '@/components/access/UserAccess';
 import { AllUserData } from '@/components/users/AllUserData';
 import { formatCell, isIso, labelOf } from '@/components/users/dataFormat';
@@ -186,6 +187,7 @@ export default function UserDetail() {
         </section>
       )}
 
+      {o && <UserBlocks overview={o} onChanged={overview.reload} />}
       {o && <UserAccess overview={o} onChanged={overview.reload} />}
 
       <div className="flex items-center justify-between gap-3">

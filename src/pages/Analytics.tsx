@@ -64,8 +64,9 @@ export default function Analytics() {
         <div className="flex gap-3 rounded-2xl border border-line bg-surface p-4 text-sm leading-relaxed text-muted">
           <Info className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
           <p>
-            За выбранный период{selected ? ` у «${selected.service.name}»` : ''} событий нет. Данные появятся после
-            подключения analytics SDK к приложению — см. <code className="text-fg">docs/analytics-sdk.md</code>.
+            За выбранный период{selected ? ` у «${selected.service.name}»` : ''} событий нет. Какие сайты вообще
+            присылают статистику, видно на главной в блоке «Что реально подключено». Настройка —{' '}
+            <code className="text-fg">docs/analytics-sdk.md</code>.
           </p>
         </div>
       )}

@@ -46,7 +46,7 @@ export function ServiceCard({ row }: { row: ServiceRow }) {
           <dt className="text-muted">Посетители за сутки</dt>
           <dd className="mt-0.5 flex items-center gap-1 font-bold tabular-nums">
             <Users className="h-3 w-3 text-muted" />
-            {formatNumber(visitors24h)}
+            {visitors24h === null ? 'нет данных' : formatNumber(visitors24h)}
           </dd>
         </div>
         <div>

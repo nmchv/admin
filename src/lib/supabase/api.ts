@@ -21,6 +21,8 @@ import type {
   SeriesPoint,
   Service,
   AccessProject,
+  ConnectionRow,
+  UserBlock,
   PermissionCatalogRow,
   ProjectGrant,
   UserCharts,
@@ -567,4 +569,43 @@ export async function setUserPermissionOverride(a: {
       p_expires: a.expires,
     }),
   );
+}
+
+// ---------- блокировки и подключения (миграция 0008) ----------
+
+export async function fetchConnectionStatus(): Promise<ConnectionRow[]> {
+  const rows = unwrap<ConnectionRow[]>(await supabase.rpc('cc_connection_status'));
+  return rows.map((r) => ({
+    ...r,
+    registered_users: Number(r.registered_users),
+    protected_tables: Number(r.protected_tables),
+  }));
+}
+
+export async function fetchUserBlocks(userId: string): Promise<UserBlock[]> {
+  return unwrap<UserBlock[]>(await supabase.rpc('cc_user_blocks_list', { p_user: userId }));
+}
+
+/** serviceId = null — все сервисы: запрет входа и завершение сессий. */
+export async function setUserBlock(a: {
+  userId: string;
+  serviceId: string | null;
+  blocked: boolean;
+  reason: string | null;
+  expires: string | null;
+}): Promise<void> {
+  check(
+    await supabase.rpc('cc_set_user_block', {
+      p_user: a.userId,
+      p_service: a.serviceId,
+      p_blocked: a.blocked,
+      p_reason: a.reason,
+      p_expires: a.expires,
+    }),
+  );
+}
+
+/** Только владелец. */
+export async function setServiceAccessMode(serviceId: string, requireGrant: boolean): Promise<void> {
+  check(await supabase.rpc('cc_set_service_access_mode', { p_service: serviceId, p_require_grant: requireGrant }));
 }

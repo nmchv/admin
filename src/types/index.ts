@@ -65,7 +65,8 @@ export interface ServiceRow {
   maintenance: { source: 'global' | 'individual'; message: string | null; until: string | null } | null;
   lastCheckedAt: string | null;
   responseTime: number | null;
-  visitors24h: number;
+  /** null — сайт ещё ни разу не прислал статистику (или её не удалось загрузить): это не ноль. */
+  visitors24h: number | null;
   /** Строка индивидуального обслуживания (настройки, не итоговый статус). */
   own: MaintenanceRow | null;
   /** Последнее изменение сервиса или его настроек обслуживания. */
@@ -336,4 +337,25 @@ export interface UserPermission {
   override_expires_at: string | null;
   effective: boolean;
   source: 'super_admin' | 'override' | 'role' | 'default';
+}
+
+// ---------- блокировки и подключения (миграция 0008) ----------
+
+export interface UserBlock {
+  /** null — блокировка на всех сервисах */
+  service_id: string | null;
+  reason: string | null;
+  expires_at: string | null;
+  created_at: string | null;
+}
+
+export interface ConnectionRow {
+  service_id: string;
+  guard_seen_at: string | null;
+  last_event_at: string | null;
+  last_check_at: string | null;
+  registered_users: number;
+  protected_tables: number;
+  require_grant: boolean;
+  has_project: boolean;
 }
