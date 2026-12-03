@@ -113,11 +113,11 @@ export function UserAccess({ overview, onChanged }: { overview: UserOverview; on
     perms.reload();
   };
 
-  const changeRole = async (value: string) => {
+  const changeRole = async (value: UserRole | null) => {
     setRoleBusy(true);
     try {
-      await setUserRole(userId, (value || null) as UserRole | null);
-      toast('success', value ? `Роль: ${ROLE_LABEL[value as UserRole]}` : 'Роль снята');
+      await setUserRole(userId, value);
+      toast('success', value ? `Роль: ${ROLE_LABEL[value]}` : 'Роль снята');
       refresh();
     } catch (e) {
       toast('error', e instanceof Error ? e.message : 'Не удалось изменить роль');
@@ -153,6 +153,8 @@ export function UserAccess({ overview, onChanged }: { overview: UserOverview; on
 
   const byService = new Map<string, UserPermission[]>();
   for (const p of perms.data ?? []) byService.set(p.service, [...(byService.get(p.service) ?? []), p]);
+  const requestedRoleValue = overview.profile?.role;
+  const requestedRole = requestedRoleValue === 'teacher' || requestedRoleValue === 'student' ? requestedRoleValue : null;
 
   return (
     <section className="card overflow-hidden">
@@ -173,7 +175,10 @@ export function UserAccess({ overview, onChanged }: { overview: UserOverview; on
             className="input !w-auto"
             value={overview.role ?? ''}
             disabled={locked || roleBusy}
-            onChange={(e) => void changeRole(e.target.value)}
+            onChange={(e) => {
+              const value = e.target.value;
+              if (value === '' || value === 'teacher' || value === 'student') void changeRole(value || null);
+            }}
             aria-label="Роль пользователя"
           >
             <option value="">Без роли</option>
@@ -181,13 +186,22 @@ export function UserAccess({ overview, onChanged }: { overview: UserOverview; on
             <option value="student">{ROLE_LABEL.student}</option>
           </select>
           {roleBusy && <Loader2 className="h-4 w-4 animate-spin text-muted" />}
+          <span className="text-xs text-muted">
+            Заявленная при регистрации роль: {requestedRole ? ROLE_LABEL[requestedRole] : 'не указана'}.
+            {requestedRole && overview.role === requestedRole ? ' Роль подтверждена.' : ' Заявка сама по себе не открывает доступ.'}
+          </span>
+          {requestedRole && overview.role !== requestedRole && (
+            <button className="btn !px-3 !py-1.5 !text-xs" disabled={locked || roleBusy} onClick={() => void changeRole(requestedRole)}>
+              Подтвердить заявку
+            </button>
+          )}
         </div>
 
         <div>
           <h3 className="mb-1 text-xs font-extrabold uppercase tracking-wide text-muted">Сервисы</h3>
           <p className="mb-2 text-xs text-muted">
-            Выключенный доступ закрывает сервис. Отсутствие или отзыв записи закрывает его только в режиме «по
-            приглашению» (включается на странице сервиса). Чтобы просто закрыть доступ, используйте блокировку выше.
+            Здесь показана персональная выдача. Для сервисов с ролевым доступом право роли или активная персональная
+            выдача открывают сервис; блокировка и персональный запрет имеют приоритет.
           </p>
           {projects.error ? (
             <ErrorState message={`${projects.error}. Примените миграцию 0007 в Supabase.`} onRetry={projects.reload} />
@@ -201,7 +215,14 @@ export function UserAccess({ overview, onChanged }: { overview: UserOverview; on
                 <tbody className="divide-y divide-line">
                   {(projects.data ?? []).map((p) => {
                     const g = grants.get(p.id);
-                    const st = accessState(g);
+                    const rolePermission = (perms.data ?? []).find(
+                      (permission) => permission.permission_key === `${p.slug.replace(/-/g, '_')}.access`,
+                    );
+                    const st = g
+                      ? accessState(g)
+                      : rolePermission
+                        ? { label: rolePermission.effective ? 'Разрешено правилом' : 'Закрыто правилом', tone: rolePermission.effective ? 'ok' as const : 'none' as const }
+                        : accessState(undefined);
                     return (
                       <tr key={p.id}>
                         <td className="px-4 py-3">
@@ -220,7 +241,7 @@ export function UserAccess({ overview, onChanged }: { overview: UserOverview; on
                               {g.expires_at && <> · до {formatFullDateTime(g.expires_at)}</>}
                             </>
                           ) : (
-                            '—'
+                            rolePermission ? SOURCE_LABEL[rolePermission.source] : '—'
                           )}
                         </td>
                         <td className="px-4 py-3 text-right">

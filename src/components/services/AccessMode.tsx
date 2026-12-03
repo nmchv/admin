@@ -6,7 +6,7 @@ import { useAuth } from '@/lib/auth/AuthProvider';
 import { useServices } from '@/lib/ServicesProvider';
 import { setServiceAccessMode } from '@/lib/supabase/api';
 
-/** Кому открыт сервис: всем (кроме заблокированных) или только тем, кому выдан доступ. */
+/** Управляет требованием персональной выдачи; правила доступа по ролям настраиваются отдельно. */
 export function AccessMode({ serviceId, name }: { serviceId: string; name: string }) {
   const toast = useToast();
   const { admin } = useAuth();
@@ -20,7 +20,7 @@ export function AccessMode({ serviceId, name }: { serviceId: string; name: strin
     setBusy(true);
     try {
       await setServiceAccessMode(serviceId, !c.require_grant);
-      toast('success', c.require_grant ? 'Сервис открыт всем, кроме заблокированных' : 'Включён доступ по приглашению');
+      toast('success', c.require_grant ? 'Персональная выдача больше не обязательна' : 'Включено требование персональной выдачи');
       setConfirm(false);
       reload();
     } catch (e) {
@@ -35,20 +35,20 @@ export function AccessMode({ serviceId, name }: { serviceId: string; name: strin
       <div className="flex flex-wrap items-center gap-3">
         <Lock className="h-[18px] w-[18px] text-muted" />
         <div className="min-w-0 flex-1">
-          <h3 className="text-sm font-extrabold tracking-tight">Кому открыт сервис</h3>
+          <h3 className="text-sm font-extrabold tracking-tight">Персональная выдача доступа</h3>
           <p className="text-xs text-muted">
             {connectionsError
               ? 'Примените миграцию 0008 в Supabase.'
               : !c
                 ? 'Загрузка…'
                 : c.require_grant
-                  ? 'Только по приглашению: нужен действующий доступ в карточке пользователя.'
-                  : 'Всем, кроме заблокированных и тех, чей доступ выключен.'}
+                ? 'Доступ открывает активная персональная выдача или разрешение роли; блокировки и персональные запреты сохраняются.'
+                : 'Персональная выдача не обязательна. Настроенные ограничения по ролям и блокировки продолжают действовать.'}
           </p>
         </div>
         {c && (
           <button className="btn" disabled={admin?.role !== 'owner'} onClick={() => setConfirm(true)}>
-            {c.require_grant ? 'Открыть всем' : 'Только по приглашению'}
+            {c.require_grant ? 'Снять требование' : 'Требовать выдачу'}
           </button>
         )}
       </div>
@@ -56,7 +56,7 @@ export function AccessMode({ serviceId, name }: { serviceId: string; name: strin
 
       {confirm && c && (
         <ConfirmDialog
-          title={c.require_grant ? `Открыть всем: ${name}` : `Только по приглашению: ${name}`}
+          title={c.require_grant ? `Снять требование персональной выдачи: ${name}` : `Требовать персональную выдачу: ${name}`}
           confirmLabel="Подтвердить"
           danger={!c.require_grant}
           busy={busy}
@@ -65,8 +65,8 @@ export function AccessMode({ serviceId, name }: { serviceId: string; name: strin
         >
           <p className="text-sm leading-relaxed text-muted">
             {c.require_grant
-              ? 'Выдавать доступ больше не потребуется. Блокировки продолжат действовать.'
-              : 'Все пользователи без действующего доступа потеряют его, в том числе те, кто пользуется сервисом сейчас. Гости не смогут читать защищённые таблицы. Страницы без входа через общий аккаунт этот режим не закрывает — для этого есть техническое обслуживание.'}
+              ? 'Персональная выдача больше не будет обязательной. Настроенные права ролей и блокировки продолжат действовать.'
+              : 'Пользователи без персональной выдачи потеряют доступ, если для них не разрешено соответствующее право роли. Блокировки продолжат действовать.'}
           </p>
         </ConfirmDialog>
       )}
