@@ -33,6 +33,10 @@
   var requireAuth = script && script.getAttribute('data-require-auth') === 'true';
   var showAvatar = script && script.getAttribute('data-avatar') === 'true';
   var widgetOnly = script && script.getAttribute('data-widget-only') === 'true';
+  // Give the one-time SSO exchange time to finish before the guard replaces the page.
+  var ssoCallbackDeadline = requireAuth && new URLSearchParams(window.location.search).has('nmchv_sso_code')
+    ? Date.now() + 20000
+    : 0;
   if ((!service && !showAvatar) || !/^https?:\/\//.test(CFG.url) || !CFG.key) return;
 
   var POLL_MS = 20000;
@@ -66,6 +70,18 @@
     hider.textContent = 'html{visibility:hidden!important}';
     (document.head || document.documentElement).appendChild(hider);
   }
+  var ssoPending = null;
+  if (ssoCallbackDeadline) {
+    ssoPending = document.createElement('div');
+    ssoPending.setAttribute('role', 'status');
+    ssoPending.textContent = 'Завершаем единый вход…';
+    ssoPending.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;padding:24px;background:#08090B;color:#F4F5F7;font:600 16px/1.5 Manrope,system-ui,sans-serif;text-align:center;visibility:visible!important';
+    document.documentElement.appendChild(ssoPending);
+  }
+  function clearSsoPending() {
+    if (ssoPending && ssoPending.parentNode) ssoPending.parentNode.removeChild(ssoPending);
+    ssoPending = null;
+  }
   function loadCacheEarly() {
     try {
       var c = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
@@ -77,10 +93,41 @@
   function unhide() {
     if (hider && hider.parentNode) hider.parentNode.removeChild(hider);
   }
-  var hideTimer = service ? setTimeout(unhide, FIRST_CHECK_TIMEOUT_MS) : 0;
+  var hideTimer = service ? setTimeout(function () {
+    if (ssoCallbackDeadline) {
+      ssoCallbackDeadline = 0;
+      clearSsoPending();
+      if (requireAuth && !inMaintenance && !userToken()) {
+        renderLogin('Не удалось завершить единый вход. Попробуйте войти ещё раз.');
+      }
+    }
+    unhide();
+  }, ssoCallbackDeadline ? 20000 : FIRST_CHECK_TIMEOUT_MS) : 0;
+  function waitForSsoCallback() {
+    if (!ssoCallbackDeadline) return false;
+    if (Date.now() >= ssoCallbackDeadline) {
+      ssoCallbackDeadline = 0;
+      clearTimeout(hideTimer);
+      clearSsoPending();
+      unhide();
+      return false;
+    }
+    return true;
+  }
+  function settleSsoCallback(error) {
+    if (!ssoCallbackDeadline) return;
+    ssoCallbackDeadline = 0;
+    clearTimeout(hideTimer);
+    clearSsoPending();
+    unhide();
+    if (error && requireAuth && !inMaintenance) renderLogin('Не удалось завершить единый вход. Попробуйте войти ещё раз.');
+  }
+  window.addEventListener('nmchv-sso-callback-complete', function () { settleSsoCallback(false); });
+  window.addEventListener('nmchv-sso-callback-error', function () { settleSsoCallback(true); });
   if (requireAuth) {
     setTimeout(function () {
-      if (!inMaintenance && !userToken()) renderLogin();
+      var token = userToken();
+      if (!inMaintenance && !token && !waitForSsoCallback()) renderLogin();
     }, FIRST_CHECK_TIMEOUT_MS);
   }
 
@@ -225,8 +272,25 @@
             assetsBase: 'https://www.avatar.nmchv.ru/',
             config: config || module.DEFAULT_CONFIG,
             size: 'small',
-            dialog: false,
-            onClick: function () { window.open('https://www.avatar.nmchv.ru/', '_blank', 'noopener,noreferrer'); },
+            dialog: {
+              title: 'Аватар NMCHV',
+              content: 'Ваш персональный аватар используется в сервисах экосистемы. Настроить его можно в редакторе аватара.',
+              actions: [
+                {
+                  label: 'Настроить аватар',
+                  primary: true,
+                  onClick: function () {
+                    window.open('https://www.avatar.nmchv.ru/', '_blank', 'noopener,noreferrer');
+                  },
+                },
+                {
+                  label: 'Открыть кабинет',
+                  onClick: function () {
+                    window.open('https://www.login.nmchv.ru/', '_blank', 'noopener,noreferrer');
+                  },
+                },
+              ],
+            },
           };
           if (avatarWidget) {
             var update = avatarWidget.setConfig(options.config);
@@ -256,6 +320,7 @@
 
   function checkUser() {
     var token = userToken();
+    if (waitForSsoCallback()) return;
     if (showAvatar) syncAvatarWidget(token);
     if (!token) {
       if (requireAuth && !inMaintenance) renderLogin();
@@ -343,7 +408,7 @@
 
   var currentDenial = null;
 
-  function renderLogin() {
+  function renderLogin(message) {
     if (currentDenial === 'login_required') return;
     isBlocked = true;
     currentDenial = 'login_required';
@@ -352,7 +417,7 @@
     root.setAttribute('role', 'alert');
     root.appendChild(el('p', 'tag', 'NMCHV ACCOUNT'));
     root.appendChild(el('h1', null, 'Сначала войдите в аккаунт'));
-    root.appendChild(el('p', 'msg', 'Для использования этого сервиса нужно войти через общий аккаунт NMCHV.'));
+    root.appendChild(el('p', 'msg', message || 'Для использования этого сервиса нужно войти через общий аккаунт NMCHV.'));
     var login = el('button', 'out', 'Войти в аккаунт');
     login.type = 'button';
     login.setAttribute('data-nmchv-sso', '');
@@ -424,8 +489,10 @@
     check().then(
       function (state) {
         if (isFirst) {
-          clearTimeout(hideTimer);
-          unhide();
+          if (!waitForSsoCallback()) {
+            clearTimeout(hideTimer);
+            unhide();
+          }
         }
         if (state.is_active && !inMaintenance) render(state);
         else if (!state.is_active && inMaintenance) location.reload();
@@ -438,15 +505,16 @@
       },
       function () {
         if (isFirst) {
-          clearTimeout(hideTimer);
+          var awaitingSso = waitForSsoCallback();
           // сервис был закрыт, а проверить сейчас нельзя — остаёмся на заглушке
           var known = loadCache();
           if (known && !inMaintenance) {
             render(known);
-          } else {
+          } else if (!awaitingSso) {
+            clearTimeout(hideTimer);
             unhide();
-            if (requireAuth) checkUser();
           }
+          if (requireAuth) checkUser();
         }
       }
     );
