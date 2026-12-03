@@ -46,9 +46,23 @@
   var SESSION_KEY = 'sb-' + CFG.url.replace(/^https?:\/\//, '').split('.')[0] + '-auth-token';
 
   // Прячем страницу до ответа, чтобы не мигал интерфейс. Не дольше FIRST_CHECK_TIMEOUT_MS.
-  var hider = document.createElement('style');
-  hider.textContent = 'html{visibility:hidden!important}';
-  (document.head || document.documentElement).appendChild(hider);
+  // data-hide="cached" — прятать, только если сервис при прошлой проверке был на обслуживании:
+  // страница показывается сразу, без ожидания Supabase (если обслуживание включат — она заменится заглушкой).
+  var hideMode = script.getAttribute('data-hide');
+  var hider = null;
+  if (hideMode !== 'cached' || loadCacheEarly()) {
+    hider = document.createElement('style');
+    hider.textContent = 'html{visibility:hidden!important}';
+    (document.head || document.documentElement).appendChild(hider);
+  }
+  function loadCacheEarly() {
+    try {
+      var c = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+      return !!(c && c.state && c.state.is_active && Date.now() - c.at < CACHE_TTL_MS);
+    } catch (e) {
+      return false;
+    }
+  }
   function unhide() {
     if (hider && hider.parentNode) hider.parentNode.removeChild(hider);
   }
