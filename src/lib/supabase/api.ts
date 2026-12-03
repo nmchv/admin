@@ -30,6 +30,7 @@ import type {
   UserRole,
   UserListRow,
   UserOverview,
+  UserServiceAnalytics,
   UserTableInfo,
   UserTableRows,
 } from '@/types';
@@ -220,6 +221,23 @@ export async function fetchUserOverview(userId: string, log = true): Promise<Use
 
 export async function fetchUserCharts(userId: string, days: number, tz: string): Promise<UserCharts> {
   return unwrap<UserCharts>(await supabase.rpc('cc_user_charts', { p_user: userId, p_days: days, p_tz: tz }));
+}
+
+export async function fetchUserServiceAnalytics(userId: string, days: number): Promise<UserServiceAnalytics[]> {
+  const to = new Date();
+  const from = new Date(to.getTime() - days * 86_400_000);
+  const rows = unwrap<UserServiceAnalytics[]>(
+    await supabase.rpc('cc_user_service_analytics', {
+      p_user: userId,
+      p_from: from.toISOString(),
+      p_to: to.toISOString(),
+    }),
+  );
+  return rows.map((row) => ({
+    ...row,
+    page_views: num(row.page_views),
+    sessions: num(row.sessions),
+  }));
 }
 
 export async function fetchUserTables(userId: string): Promise<UserTableInfo[]> {

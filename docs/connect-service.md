@@ -11,7 +11,7 @@
 Добавьте **первым скриптом в `<head>`** приложения (до всех остальных скриптов):
 
 ```html
-<script src="https://admin.nmchv.ru/maintenance.js" data-service="SLUG"></script>
+<script src="https://www.admin.nmchv.ru/maintenance.js" data-service="SLUG"></script>
 ```
 
 Где `SLUG` — идентификатор сервиса, например `geotrainer`. Скрипт сам знает адрес Supabase и публичный anon-ключ (подставляются при сборке Control Center).
@@ -28,7 +28,7 @@
 По умолчанию страница скрыта, пока не придёт ответ Supabase (до 2,5 с) — это замедляет каждый заход. Для сайтов, где важнее скорость (например, `web`), добавьте атрибут:
 
 ```html
-<script src="https://admin.nmchv.ru/maintenance.js" data-service="web" data-hide="cached"></script>
+<script src="https://www.admin.nmchv.ru/maintenance.js" data-service="web" data-hide="cached"></script>
 ```
 
 Тогда страница показывается сразу. Скрывается она, только если при прошлой проверке сервис был на обслуживании (последнее известное состояние, до 6 часов). Если обслуживание включили только что, посетитель на долю секунды увидит сайт, а затем — заглушку.

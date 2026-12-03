@@ -29,7 +29,7 @@ function injectMaintenanceConfig(env: Record<string, string>): Plugin {
   };
 }
 
-// Кастомный домен admin.nmchv.ru → приложение живёт в корне, base = '/'.
+// Кастомный домен www.admin.nmchv.ru → приложение живёт в корне, base = '/'.
 // Роутинг — HashRouter, поэтому GitHub Pages не нужен SPA-fallback.
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_');

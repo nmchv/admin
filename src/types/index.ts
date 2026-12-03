@@ -273,6 +273,15 @@ export interface UserCharts {
   };
 }
 
+export interface UserServiceAnalytics {
+  service_id: string;
+  service_slug: string;
+  service_name: string;
+  page_views: number;
+  sessions: number;
+  last_seen: string;
+}
+
 export interface UserTableInfo {
   tbl: string;
   depth: number;

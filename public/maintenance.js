@@ -2,7 +2,7 @@
  * nmchv maintenance guard
  *
  * Подключение: первым скриптом в head приложения — script с
- *   src="https://admin.nmchv.ru/maintenance.js" и атрибутом data-service="geotrainer".
+ *   src="https://www.admin.nmchv.ru/maintenance.js" и атрибутом data-service="geotrainer".
  *   Подробности: docs/connect-service.md в репозитории Control Center.
  *
  * Что делает:
@@ -42,8 +42,12 @@
   var lastToken = null;
   var registeredAt = 0;
   var analyticsLoaded = false;
-  // сессия supabase-js в localStorage под стандартным ключом sb-<ref>-auth-token
-  var SESSION_KEY = 'sb-' + CFG.url.replace(/^https?:\/\//, '').split('.')[0] + '-auth-token';
+  var SESSION_KEYS = [
+    'sb-' + CFG.url.replace(/^https?:\/\//, '').split('.')[0] + '-auth-token',
+    'nmchv-forms-auth',
+    'gt-nmchv-account-auth',
+  ];
+  var AUTH_ISSUER = CFG.url.replace(/\/$/, '') + '/auth/v1';
 
   // Прячем страницу до ответа, чтобы не мигал интерфейс. Не дольше FIRST_CHECK_TIMEOUT_MS.
   // data-hide="cached" — прятать, только если сервис при прошлой проверке был на обслуживании:
@@ -147,14 +151,20 @@
 
   /** Действующий access-токен вошедшего пользователя или null. Токен уходит только в тот же проект Supabase. */
   function userToken() {
-    try {
-      var s = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
-      if (!s || !s.access_token) return null;
-      if (s.expires_at && s.expires_at * 1000 <= Date.now()) return null; // обновит сам сайт
-      return s.access_token;
-    } catch (e) {
-      return null;
+    for (var i = 0; i < SESSION_KEYS.length; i++) {
+      try {
+        var s = JSON.parse(localStorage.getItem(SESSION_KEYS[i]) || 'null');
+        if (!s || !s.access_token) continue;
+        var part = s.access_token.split('.')[1];
+        if (!part) continue;
+        part = part.replace(/-/g, '+').replace(/_/g, '/');
+        while (part.length % 4) part += '=';
+        var claims = JSON.parse(atob(part));
+        var expiresAt = Math.min(Number(s.expires_at || claims.exp), Number(claims.exp));
+        if (claims.iss === AUTH_ISSUER && expiresAt * 1000 > Date.now()) return s.access_token;
+      } catch (e) {}
     }
+    return null;
   }
 
   var DENIAL_TEXT = {
@@ -252,7 +262,9 @@
     var out = el('button', 'out', 'Выйти из аккаунта');
     out.type = 'button';
     out.onclick = function () {
-      try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
+      try {
+        for (var i = 0; i < SESSION_KEYS.length; i++) localStorage.removeItem(SESSION_KEYS[i]);
+      } catch (e) {}
       location.reload();
     };
     root.appendChild(out);

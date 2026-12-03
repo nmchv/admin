@@ -21,7 +21,7 @@ import { formatCell, isIso, labelOf } from '@/components/users/dataFormat';
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui/States';
 import { useAsync } from '@/hooks/useAsync';
 import { useSettings } from '@/lib/SettingsProvider';
-import { fetchUserCharts, fetchUserOverview } from '@/lib/supabase/api';
+import { fetchUserCharts, fetchUserOverview, fetchUserServiceAnalytics } from '@/lib/supabase/api';
 import { formatNumber, formatRelative } from '@/utils/format';
 import type { UserCharts } from '@/types';
 
@@ -90,6 +90,7 @@ export default function UserDetail() {
     return res;
   }, [id]);
   const charts = useAsync(() => fetchUserCharts(id, days, tz), [id, days, tz]);
+  const serviceAnalytics = useAsync(() => fetchUserServiceAnalytics(id, days), [id, days]);
 
   const c = charts.data;
   const activity = useMemo(() => (c ? fillDays(c.activity, Math.min(days, 365), tz) : []), [c, days, tz]);
@@ -317,6 +318,34 @@ export default function UserDetail() {
           )}
         </>
       )}
+
+      <section className="card overflow-hidden">
+        <div className="border-b border-line px-5 py-3.5">
+          <h2 className="text-sm font-extrabold tracking-tight">Посещения по сервисам</h2>
+          <p className="mt-0.5 text-xs text-muted">Авторизованные события за выбранный период</p>
+        </div>
+        {serviceAnalytics.error ? (
+          <ErrorState
+            message={`${serviceAnalytics.error}. Если ошибка про cc_user_service_analytics — примените миграцию 0010 в Supabase.`}
+            onRetry={serviceAnalytics.reload}
+          />
+        ) : serviceAnalytics.loading ? (
+          <div className="p-4"><Skeleton className="h-24" /></div>
+        ) : serviceAnalytics.data?.length ? (
+          <div className="divide-y divide-line">
+            {serviceAnalytics.data.map((row) => (
+              <div key={row.service_id} className="flex flex-wrap items-center gap-x-6 gap-y-2 px-5 py-3">
+                <span className="min-w-36 flex-1 text-sm font-semibold">{row.service_name}</span>
+                <span className="text-xs text-muted">Просмотры: <b className="text-fg">{formatNumber(row.page_views)}</b></span>
+                <span className="text-xs text-muted">Сессии: <b className="text-fg">{formatNumber(row.sessions)}</b></span>
+                <span className="text-xs text-muted">Последний визит: <b className="text-fg">{formatRelative(row.last_seen)}</b></span>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <EmptyState title="Авторизованных посещений пока нет" hint="События начнут связываться с профилем после применения миграции 0010 и обновления сервисов." />
+        )}
+      </section>
 
       <AllUserData userId={id} />
     </div>

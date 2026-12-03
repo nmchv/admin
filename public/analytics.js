@@ -2,7 +2,7 @@
  * nmchv analytics SDK
  *
  * Подключение (в HTML приложения):
- *   1) script с src="https://admin.nmchv.ru/analytics.js"
+ *   1) script с src="https://www.admin.nmchv.ru/analytics.js"
  *   2) после него вызов: window.NMCHV_ANALYTICS.init({ service: 'geotrainer' });
  *   Подробности: docs/analytics-sdk.md в репозитории Control Center.
  *
@@ -226,10 +226,11 @@
 
   function send(batch) {
     try {
+      var token = getAuthToken() || CFG.key;
       fetch(CFG.url + '/rest/v1/rpc/cc_track_events', {
         method: 'POST',
         keepalive: true,
-        headers: { apikey: CFG.key, Authorization: 'Bearer ' + CFG.key, 'Content-Type': 'application/json' },
+        headers: { apikey: CFG.key, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
         body: JSON.stringify({ p_service: state.service, p_events: batch }),
       }).then(
         function (r) { if (r.ok) state.fails = 0; else state.fails++; },
@@ -238,6 +239,40 @@
     } catch (e) {
       state.fails++;
     }
+  }
+
+  function getAuthToken() {
+    var storage = safeStorage('localStorage');
+    if (!storage) return null;
+    var expectedIssuer;
+    var keys;
+    try {
+      var projectUrl = new URL(CFG.url);
+      expectedIssuer = projectUrl.origin + '/auth/v1';
+      keys = [
+        'sb-' + projectUrl.hostname.split('.')[0] + '-auth-token',
+        'nmchv-forms-auth',
+        'gt-nmchv-account-auth',
+      ];
+    } catch (e) {
+      return null;
+    }
+
+    for (var i = 0; i < keys.length; i++) {
+      try {
+        var session = JSON.parse(storage.getItem(keys[i]) || 'null');
+        var token = session && session.access_token;
+        if (!token) continue;
+        var part = token.split('.')[1];
+        if (!part) continue;
+        part = part.replace(/-/g, '+').replace(/_/g, '/');
+        while (part.length % 4) part += '=';
+        var payload = JSON.parse(atob(part));
+        var expiresAt = Number(session.expires_at || payload.exp);
+        if (payload.iss === expectedIssuer && expiresAt * 1000 > Date.now()) return token;
+      } catch (e) {}
+    }
+    return null;
   }
 
   // ---------- события ----------

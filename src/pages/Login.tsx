@@ -32,6 +32,15 @@ export default function Login() {
     setResetBusy(false);
   };
 
+  const signInWithNmchv = () => {
+    const sso = (window as Window & { NMCHV_SSO?: { start: () => void } }).NMCHV_SSO;
+    if (!sso) {
+      setError('Единый вход пока недоступен. Попробуйте войти по email.');
+      return;
+    }
+    sso.start();
+  };
+
   const message = error ?? notice;
 
   return (
@@ -81,6 +90,9 @@ export default function Login() {
             <button className="btn btn-primary w-full" disabled={busy}>
               {busy && <Loader2 className="h-4 w-4 animate-spin" />}
               Войти
+            </button>
+            <button type="button" className="btn btn-ghost w-full text-xs" onClick={signInWithNmchv}>
+              Войти через аккаунт NMCHV
             </button>
 
             <button

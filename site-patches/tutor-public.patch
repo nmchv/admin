@@ -6,7 +6,7 @@ index f767467..d98e65e 100644
  <body>
  <div id="app"><div class="boot"><span class="boot-dot"></span></div></div>
  <div id="toasts" aria-live="polite"></div>
-+<script src="https://admin.nmchv.ru/maintenance.js" data-service="tutor"></script>
++<script src="https://www.admin.nmchv.ru/maintenance.js" data-service="tutor"></script>
  <script type="module" src="config.js"></script>
  <script type="module" src="app.js"></script>
  </body>

@@ -1,6 +1,6 @@
 # nmchv Control Center
 
-Единая административная панель экосистемы nmchv. React + Vite + TypeScript + Tailwind, данные и авторизация — Supabase, хостинг — GitHub Pages (`admin.nmchv.ru`).
+Единая административная панель экосистемы nmchv. React + Vite + TypeScript + Tailwind, данные и авторизация — Supabase, хостинг — GitHub Pages (`www.admin.nmchv.ru`).
 
 ## Статус реализации
 
@@ -24,10 +24,12 @@ npm run dev
 
 Проверки: `npm run typecheck`, `npm run build`.
 
+На странице входа доступен переход через центральный аккаунт NMCHV. Регистрация пользователей остаётся в `www.login.nmchv.ru`; Admin дополнительно проверяет полномочия по собственным защищённым административным данным.
+
 ## Подключение Supabase
 
 1. **Сначала изучите существующую БД** (Table Editor / `\dt public.*`). Миграция только добавляет объекты с префиксом `cc_` и ничего не удаляет и не меняет, но убедитесь, что имена `cc_*` свободны.
-2. Выполните по порядку `supabase/migrations/0001_control_center_init.sql`, `0002_services_maintenance_rpc.sql`, `0003_analytics.sql` и `0004_monitoring_users_settings.sql` в SQL Editor (или через `supabase db push`).
+2. Для новой БД примените миграции `0001`–`0010` по порядку в SQL Editor. Для уже работающей БД сначала сверяйте существующие таблицы, функции и RLS: SQL Editor-применения не обязательно отражены в CLI-журнале миграций, поэтому не запускайте `supabase db push` до сверки истории и схемы. Если baseline `0001`–`0008` уже присутствует, проверьте его фактически и применяйте только отсутствующие `0009_service_catalog_urls.sql` и `0010_authenticated_analytics.sql` после резервного копирования.
 3. В **Authentication → Users** создайте пользователя (email + пароль). В **Authentication → Providers → Email** отключите «Allow new users to sign up» — публичной регистрации быть не должно.
 4. Сделайте его администратором (SQL Editor):
    ```sql
@@ -46,8 +48,8 @@ npm run dev
 
 1. Репозиторий `nmchv/control-center`, ветка `main`.
 2. **Settings → Pages → Source: GitHub Actions**.
-3. **Settings → Secrets and variables → Actions**: добавьте `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` и (после выпуска в Settings → Сервисы и мониторинг) `MONITOR_TOKEN`.
-4. DNS: `CNAME admin → nmchv.github.io`. Файл `public/CNAME` уже содержит `admin.nmchv.ru`. После первой публикации включите **Enforce HTTPS**.
+3. **Settings → Secrets and variables → Actions**: добавьте `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (публичный publishable/anon key основного проекта) и (после выпуска в Settings → Сервисы и мониторинг) `MONITOR_TOKEN`.
+4. DNS: `CNAME www.admin → nmchv.github.io`. Файл `public/CNAME` содержит `www.admin.nmchv.ru`. После публикации включите **Enforce HTTPS**.
 5. Роутинг — HashRouter (`/#/services`), поэтому SPA-fallback для GitHub Pages не нужен.
 
 Workflow `.github/workflows/deploy.yml`: `npm ci` → typecheck → build → публикация. Во время сборки публичные URL и anon key подставляются в `maintenance.js`.
