@@ -34,7 +34,7 @@
   var showAvatar = script && script.getAttribute('data-avatar') === 'true';
   var widgetOnly = script && script.getAttribute('data-widget-only') === 'true';
   // Give the one-time SSO exchange time to finish before the guard replaces the page.
-  var ssoCallbackDeadline = requireAuth && new URLSearchParams(window.location.search).has('nmchv_sso_code')
+  var ssoCallbackDeadline = requireAuth && (window.NMCHV_SSO_PENDING || new URLSearchParams(window.location.search).has('nmchv_sso_code'))
     ? Date.now() + 20000
     : 0;
   if ((!service && !showAvatar) || !/^https?:\/\//.test(CFG.url) || !CFG.key) return;
